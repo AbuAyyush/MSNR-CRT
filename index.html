@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MSNR & CRT Trading App + Journal</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #192232;
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --border: #243044;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, input, textarea, button {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      background: var(--accent);
+      color: #061018;
+      border: none;
+    }
+    button.secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.win { background: var(--accent-2); color: #051309; }
+    button.loss { background: var(--danger); color: #fff; }
+    .container { max-width: 1120px; margin: 18px auto; padding: 0 16px 48px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h2, h3 { margin-top: 0; font-size: 1.05rem; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .stat-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-val { font-size: 1.3rem; font-weight: 700; margin-top: 4px; }
+    .pre-out {
+      white-space: pre-wrap;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.92rem;
+      min-height: 120px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .b-active { background: rgba(56, 189, 248, 0.18); color: var(--accent); }
+    .b-win { background: rgba(34, 197, 94, 0.18); color: var(--accent-2); }
+    .b-loss { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .thumbs img { width: 92px; height: 70px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    .hint { font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">MSNR + CRT Analyzer & Journal</div>
+    <div class="controls">
+      <select id="langSelect" title="Language">
+        <option value="English" selected>English (Main)</option>
+        <option value="Hausa">Hausa</option>
+        <option value="Arabic">العربية</option>
+      </select>
+      <input type="password" id="apiKeyInput" placeholder="Gemini API Key..." style="width: 210px;" />
+      <button class="secondary" onclick="saveApiKey()">Save Key</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- STATS SUMMARY -->
+    <div class="card">
+      <h2>Performance & Win/Loss Overview</h2>
+      <div class="stats" id="statsGrid"></div>
+      <div id="tfBreakdown" class="hint" style="margin-top: 10px;"></div>
+    </div>
+
+    <div class="grid-2">
+      <!-- TIMEFRAME & CHART ANALYSIS INPUT -->
+      <div class="card">
+        <h2>1. Timeframe Selection & Chart Analysis</h2>
+        <div class="row">
+          <div>
+            <label>HTF Bias Range (Top-Down)</label>
+            <select id="htfRange">
+              <option value="H4 -> D1" selected>H4 -> D1 (Default)</option>
+              <option value="D1 -> W1">D1 -> W1</option>
+              <option value="H1 -> H4">H1 -> H4</option>
+            </select>
+          </div>
+          <div>
+            <label>Entry / Refinement TF</label>
+            <select id="ltfEntry">
+              <option value="H1 -> 15m -> 5m -> 1m" selected>H1 -> 15m -> 5m -> 1m</option>
+              <option value="15m -> 5m -> 1m">15m -> 5m -> 1m</option>
+              <option value="H4 -> H1 -> 15m">H4 -> H1 -> 15m</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Pair / Asset</label>
+            <input type="text" id="pairInput" placeholder="e.g. XAUUSD, EURUSD" value="XAUUSD" />
+          </div>
+          <div>
+            <label>Setup Type (MSNR)</label>
+            <select id="setupType">
+              <option value="RBS / SBR">RBS / SBR</option>
+              <option value="QML / QMX">QML / QMX</option>
+              <option value="OCL / OC Gap">OCL / OC Gap</option>
+              <option value="Double SBR/RBS 50%">Double SBR/RBS 50%</option>
+              <option value="Classic A / V">Classic A / V</option>
+              <option value="CRT + MSS Refinement">CRT + MSS Refinement</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Upload Chart Screenshot(s) (HTF + Entry TF)</label>
+        <input type="file" id="chartFiles" accept="image/*" multiple onchange="previewImages()" />
+        <div class="thumbs" id="imageThumbs"></div>
+
+        <label>Your Notes / Marked Levels / Question</label>
+        <textarea id="userNotes" rows="3" placeholder="e.g. D1 uptrend, H4 shifted at OCL, looking for H1/15m entry with CRT confirmation..."></textarea>
+
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button onclick="analyzeChart()">Analyze Chart & Spot Setup</button>
+          <button class="secondary" onclick="takeTradeFromPlan()">Log Trade to Active Journal</button>
+        </div>
+        <div id="statusMsg" class="hint" style="margin-top: 8px;"></div>
+      </div>
+
+      <!-- AI ANALYSIS OUTPUT -->
+      <div class="card">
+        <h2>2. AI Strategy Analysis & Execution Plan</h2>
+        <div id="analysisOutput" class="pre-out">Upload chart(s), choose your HTF bias (e.g., H4 -> D1) and lower entry timeframe, then click "Analyze Chart & Spot Setup".</div>
+      </div>
+    </div>
+
+    <!-- MANUAL / QUICK TRADE ENTRY TO JOURNAL -->
+    <div class="card">
+      <h2>3. Add / Take Trade into Journal</h2>
+      <div class="row">
+        <div>
+          <label>Direction</label>
+          <select id="tradeDir">
+            <option value="BUY">BUY</option>
+            <option value="SELL">SELL</option>
+          </select>
+        </div>
+        <div>
+          <label>Execution Timeframe</label>
+          <input type="text" id="tradeTf" value="H1 / 15m" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Entry Price</label>
+          <input type="text" id="tradeEntry" placeholder="e.g. 3161.80" />
+        </div>
+        <div>
+          <label>Stop Loss (SL)</label>
+          <input type="text" id="tradeSl" placeholder="e.g. 3156.50" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Take Profit (TP)</label>
+          <input type="text" id="tradeTp" placeholder="e.g. 3182.60" />
+        </div>
+        <div>
+          <label>R:R or Notes</label>
+          <input type="text" id="tradeNote" placeholder="e.g. 1:3.9 to liquidity" />
+        </div>
+      </div>
+      <div style="margin-top: 10px;">
+        <button onclick="addManualTrade()">Save Trade as Active</button>
+      </div>
+    </div>
+
+    <!-- TRADING JOURNAL TABLE -->
+    <div class="card">
+      <h2>4. Live & Historical Trading Journal</h2>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Pair</th>
+              <th>TF</th>
+              <th>Setup</th>
+              <th>Side</th>
+              <th>Entry / SL / TP</th>
+              <th>Status</th>
+              <th>Update Outcome</th>
+            </tr>
+          </thead>
+          <tbody id="journalBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_STORAGE = 'msnr_crt_gemini_key';
+    const JOURNAL_STORAGE = 'msnr_crt_trades_v1';
+    let lastParsedPlan = { direction: 'BUY', entry: '', sl: '', tp: '', note: '' };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem(KEY_STORAGE);
+      if (savedKey) document.getElementById('apiKeyInput').value = savedKey;
+      renderJournal();
+    });
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      localStorage.setItem(KEY_STORAGE, val);
+      document.getElementById('statusMsg').textContent = 'API key saved locally.';
+    }
+
+    function previewImages() {
+      const files = document.getElementById('chartFiles').files;
+      const thumbs = document.getElementById('imageThumbs');
+      thumbs.innerHTML = '';
+      Array.from(files).forEach(file => {
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        thumbs.appendChild(img);
+      });
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function buildSystemInstruction(lang, htfRange, ltfEntry, setupType) {
+      return `You are an expert personal trading analyst and strategy coach specializing in Malaysian Support and Resistance (MSNR) and CRT (Candle Range Theory / lower-timeframe confirmation).
+
+LANGUAGE RULE:
+- Primary/selected language: ${lang}. Write your entire response in ${lang}, keeping core trading terms clear (RBS, SBR, QML, OCL, BOS, MSS, SL, TP, R:R).
+
+USER WORKFLOW & TIMEFRAME RULES:
+- Preferred HTF bias analysis range: ${htfRange}.
+- Preferred lower-timeframe entry & refinement path: ${ltfEntry}.
+- Selected MSNR/CRT focus: ${setupType}.
+- Follow top-down alignment from ${htfRange} first, then refine entry on ${ltfEntry} looking for MSS/BOS, liquidity sweep, and CRT confirmation.
+
+REQUIRED OUTPUT FORMAT:
+1. HTF Bias & Structure (${htfRange})
+2. MSNR Key Levels Identified (RBS, SBR, QML, OCL/OC Gap, Classic A/V, or 50% refined zone)
+3. Liquidity & Lower-TF CRT Confirmation (${ltfEntry})
+4. Trade Plan:
+   - Action: BUY / SELL / WAIT
+   - Entry: [exact level or zone]
+   - Stop Loss (SL): [invalidation level]
+   - Take Profit (TP): [liquidity target & R:R]
+5. Coaching & Focus Area: What is strong, what risk/mistake to avoid, and one clear focus area.`;
+    }
+
+    async function analyzeChart() {
+      const apiKey = document.getElementById('apiKeyInput').value.trim();
+      const files = document.getElementById('chartFiles').files;
+      const lang = document.getElementById('langSelect').value;
+      const htfRange = document.getElementById('htfRange').value;
+      const ltfEntry = document.getElementById('ltfEntry').value;
+      const pair = document.getElementById('pairInput').value.trim() || 'CHART';
+      const setupType = document.getElementById('setupType').value;
+      const notes = document.getElementById('userNotes').value.trim();
+      const outEl = document.getElementById('analysisOutput');
+      const statusEl = document.getElementById('statusMsg');
+
+      if (!apiKey) {
+        statusEl.textContent = 'Please enter your Gemini API key first.';
+        return;
+      }
+      if (!files.length) {
+        statusEl.textContent = 'Please upload at least one chart screenshot.';
+        return;
+      }
+
+      statusEl.textContent = 'Analyzing chart with MSNR + CRT rules...';
+      outEl.textContent = 'Analyzing...';
+
+      try {
+        const imageParts = await Promise.all(
+          Array.from(files).map(async (f) => ({
+            inline_data: {
+              mime_type: f.type || 'image/png',
+              data: await fileToBase64(f)
+            }
+          }))
+        );
+
+        const promptText = `Pair: ${pair}\nHTF Range: ${htfRange}\nEntry/Refinement TF: ${ltfEntry}\nSetup Focus: ${setupType}\nUser Notes: ${notes || 'None'}`;
+
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: {
+                parts: [{ text: buildSystemInstruction(lang, htfRange, ltfEntry, setupType) }]
+              },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: promptText }, ...imageParts]
+                }
+              ]
+            })
+          }
+        );
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error?.message || 'API request failed');
+        }
+
+        const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || 'No response text.';
+        outEl.textContent = text;
+        statusEl.textContent = 'Analysis complete.';
+
+        // Extract quick fields for convenience logging
+        const dirMatch = text.match(/\b(BUY|SELL)\b/i);
+        const entryMatch = text.match(/Entry[^:\n]*:\s*([^\n]+)/i);
+        const slMatch = text.match(/Stop Loss[^:\n]*:\s*([^\n]+)/i);
+        const tpMatch = text.match(/Take Profit[^:\n]*:\s*([^\n]+)/i);
+
+        lastParsedPlan = {
+          direction: dirMatch ? dirMatch[1].toUpperCase() : 'BUY',
+          entry: entryMatch ? entryMatch[1].trim() : '',
+          sl: slMatch ? slMatch[1].trim() : '',
+          tp: tpMatch ? tpMatch[1].trim() : '',
+          note: `${htfRange} -> ${ltfEntry}`
+        };
+
+        document.getElementById('tradeDir').value = lastParsedPlan.direction;
+        document.getElementById('tradeTf').value = ltfEntry;
+        if (lastParsedPlan.entry) document.getElementById('tradeEntry').value = lastParsedPlan.entry;
+        if (lastParsedPlan.sl) document.getElementById('tradeSl').value = lastParsedPlan.sl;
+        if (lastParsedPlan.tp) document.getElementById('tradeTp').value = lastParsedPlan.tp;
+      } catch (err) {
+        outEl.textContent = 'Error: ' + err.message;
+        statusEl.textContent = 'Analysis failed.';
+      }
+    }
+
+    function getTrades() {
+      return JSON.parse(localStorage.getItem(JOURNAL_STORAGE) || '[]');
+    }
+
+    function setTrades(trades) {
+      localStorage.setItem(JOURNAL_STORAGE, JSON.stringify(trades));
+      renderJournal();
+    }
+
+    function takeTradeFromPlan() {
+      addManualTrade();
+    }
+
+    function addManualTrade() {
+      const trades = getTrades();
+      const newTrade = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString(),
+        pair: document.getElementById('pairInput').value.trim() || 'XAUUSD',
+        tf: document.getElementById('tradeTf').value.trim() || 'H1 / 15m',
+        setup: document.getElementById('setupType').value,
+        side: document.getElementById('tradeDir').value,
+        entry: document.getElementById('tradeEntry').value.trim() || '-',
+        sl: document.getElementById('tradeSl').value.trim() || '-',
+        tp: document.getElementById('tradeTp').value.trim() || '-',
+        note: document.getElementById('tradeNote').value.trim(),
+        status: 'ACTIVE'
+      };
+      trades.unshift(newTrade);
+      setTrades(trades);
+    }
+
+    function updateStatus(id, status) {
+      const trades = getTrades().map(t => t.id === id ? { ...t, status } : t);
+      setTrades(trades);
+    }
+
+    function renderJournal() {
+      const trades = getTrades();
+      const wins = trades.filter(t => t.status === 'WIN').length;
+      const losses = trades.filter(t => t.status === 'LOSS').length;
+      const active = trades.filter(t => t.status === 'ACTIVE').length;
+      const closed = wins + losses;
+      const winRate = closed ? ((wins / closed) * 100).toFixed(1) : '0.0';
+      const lossRate = closed ? ((losses / closed) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-box"><div class="hint">Total Trades</div><div class="stat-val">${trades.length}</div></div>
+        <div class="stat-box"><div class="hint">Active (Running)</div><div class="stat-val" style="color:var(--accent)">${active}</div></div>
+        <div class="stat-box"><div class="hint">Win Rate</div><div class="stat-val" style="color:var(--accent-2)">${winRate}% (${wins}W)</div></div>
+        <div class="stat-box"><div class="hint">Loss Rate</div><div class="stat-val" style="color:#f87171">${lossRate}% (${losses}L)</div></div>
+      `;
+
+      // Per-timeframe breakdown
+      const byTf = {};
+      trades.forEach(t => {
+        if (t.status === 'WIN' || t.status === 'LOSS') {
+          if (!byTf[t.tf]) byTf[t.tf] = { w: 0, l: 0 };
+          if (t.status === 'WIN') byTf[t.tf].w++;
+          if (t.status === 'LOSS') byTf[t.tf].l++;
+        }
+      });
+      const tfParts = Object.entries(byTf).map(([tf, c]) => {
+        const tot = c.w + c.l;
+        const wr = ((c.w / tot) * 100).toFixed(0);
+        return `${tf}: ${wr}% Win (${c.w}W/${c.l}L)`;
+      });
+      document.getElementById('tfBreakdown').textContent = tfParts.length
+        ? 'By Timeframe -> ' + tfParts.join(' | ')
+        : 'Close trades as WIN or LOSS to see win/loss breakdown across timeframes.';
+
+      const tbody = document.getElementById('journalBody');
+      tbody.innerHTML = trades.map(t => {
+        const badgeClass = t.status === 'WIN' ? 'b-win' : t.status === 'LOSS' ? 'b-loss' : 'b-active';
+        return `
+          <tr>
+            <td>${t.date}</td>
+            <td><strong>${t.pair}</strong></td>
+            <td>${t.tf}</td>
+            <td>${t.setup}</td>
+            <td>${t.side}</td>
+            <td>E: ${t.entry}<br>SL: ${t.sl}<br>TP: ${t.tp}</td>
+            <td><span class="badge ${badgeClass}">${t.status}</span></td>
+            <td>
+              <button class="win" onclick="updateStatus(${t.id}, 'WIN')">Win</button>
+              <button class="loss" onclick="updateStatus(${t.id}, 'LOSS')">Loss</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
